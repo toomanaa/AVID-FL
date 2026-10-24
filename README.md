@@ -1,4 +1,7 @@
-# E-value malicious-client detection for FL (work in progress)
+# AVID-FL: Anytime-Valid IDentification of malicious devices in Federated Learning
+
+Code for the paper *AVID-FL: Anytime-Valid Identification of Malicious Devices in
+Federated Learning for Software-Defined IoT* (under preparation for MDPI *Sensors*).
 
 Detects malicious devices in federated learning with **testing by betting (e-values)**,
 building on Rahman et al. (IEEE EDGE 2026). Dataset: UCI HAR (30 people = 30 devices).
