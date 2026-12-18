@@ -31,6 +31,7 @@ uses Mininet, Open vSwitch and an os-ken (OpenFlow 1.3) controller.
 | `sdn/` | SD-IoT emulation: topology, controller, FL server and device agents (see `sdn/README_SDN.md`) |
 | `results/v6_validation.jsonl` | The 1,235 validation runs reported in the paper (seeds 5-9) |
 | `results/sdn/` | Summary and table of the 18 SDN runs on a Raspberry Pi 5 |
+| `tests/` | Unit tests for the p-values, betting and reference history |
 | `FINDINGS.md` | Notes on the diagnostics that led to the final design |
 
 ## Requirements
@@ -73,6 +74,13 @@ Output goes to `figures/` (PDF, PNG and LaTeX tables). `make_figures.py` can be 
 directly on the included `results/v6_validation.jsonl`, without rerunning the sweep.
 
 **4. SD-IoT emulation:** see `sdn/README_SDN.md`.
+
+**5. Unit tests** (about 2 seconds) for the attacker-robust p-values, the betting wealth
+(including a check of Ville's inequality on simulated honest devices) and the choice of
+each device's reference history:
+```
+python3 -m unittest discover -s tests -v
+```
 
 Floating-point results can differ slightly between platforms, so the same seed may give
 slightly different runs on another machine. The paper's runs were made on a MacBook Pro
