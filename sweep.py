@@ -17,7 +17,7 @@ from concurrent.futures import ProcessPoolExecutor, as_completed
 import numpy as np
 import attacks as A
 
-ALL_DETS = ["evalue_fw", "evalue", "evalue_v4", "rahman", "fldetector", "perround", "none"]
+ALL_DETS = ["evalue_fw", "evalue", "evalue_v4", "nobet", "rahman", "fldetector", "perround", "none"]
 OUT = "results/results.jsonl"
 
 

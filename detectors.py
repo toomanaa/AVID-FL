@@ -214,6 +214,11 @@ class EValueDetector:
     def evidence(self, k):
         return self.W[k]
 
+    def _update(self, k, p):
+        """Bet on this round's p-value and return the device's evidence."""
+        self.W.bet(k, p)
+        return self.evidence(k)
+
     def _ref(self, h):
         end = len(h) - self.lag
         return np.asarray(h[:self.warmup] if end < self.warmup else h[max(0, end - self.window):end])
@@ -237,8 +242,7 @@ class EValueDetector:
             p = conformal_pvalues(score, self.rng, min(self.f, len(ready) - 1))
             for j, i in enumerate(ready):
                 k = ids[i]
-                self.W.bet(k, p[j])
-                ev = self.evidence(k)
+                ev = self._update(k, p[j])
                 self.last["score"][i], self.last["p"][i], self.last["ev"][i] = score[j], p[j], ev
                 if self.record_evidence:
                     self.history.setdefault(k, []).append(ev)
@@ -250,6 +254,28 @@ class EValueDetector:
             if len(h) > self.window + self.lag:   # the reference uses only the last window + lag profiles,
                 del h[0]                          # so memory per device is bounded by W + lag
         return out
+
+
+class NoBettingDetector(EValueDetector):
+    """Ablation: AVID-FL without betting. Same profile, own-history yardstick,
+    shrinkage, two-sided score and attacker-robust p-value as EValueDetector, but
+    no memory across rounds: a device is accused in the first round in which its
+    p-value is at most alpha / N (a per-round Bonferroni rule over the N devices).
+    Internally the 'evidence' of a round is 1 / p, so the threshold N / alpha is
+    the same as for the family-wise AVID-FL."""
+
+    name = "No betting (ablation)"
+
+    def __init__(self, **kw):
+        super().__init__(**kw)
+        self.last_ev = {}
+
+    def evidence(self, k):
+        return self.last_ev.get(k, 1.0)
+
+    def _update(self, k, p):
+        self.last_ev[k] = 1.0 / max(p, 1e-300)
+        return self.last_ev[k]
 
 
 class PerRoundRobust:

@@ -7,11 +7,11 @@ import argparse, json, os, time
 import numpy as np
 import attacks as A
 from data import load_har, load_synthetic, make_clients
-from detectors import EValueDetector, EValueDetectorV4, PerRoundRobust, RahmanDetector, NoDefense, FLDetector
+from detectors import EValueDetector, EValueDetectorV4, NoBettingDetector, PerRoundRobust, RahmanDetector, NoDefense, FLDetector
 from model import MLP
 
 DETECTORS = {"evalue": EValueDetector, "evalue_fw": EValueDetector, "rahman": RahmanDetector,
-             "evalue_v4": EValueDetectorV4, "perround": PerRoundRobust, "fldetector": FLDetector, "none": NoDefense}
+             "evalue_v4": EValueDetectorV4, "nobet": NoBettingDetector, "perround": PerRoundRobust, "fldetector": FLDetector, "none": NoDefense}
 
 
 def make_detector(name, n_clients, seed, max_frac=0.3, layer_sizes=None):
@@ -24,6 +24,9 @@ def make_detector(name, n_clients, seed, max_frac=0.3, layer_sizes=None):
                            layer_sizes=layer_sizes)
         d.name = "E-value, family-wise"
         return d
+    if name == "nobet":
+        return NoBettingDetector(familywise_n=n_clients, seed=seed, max_frac=max_frac, n_total=n_clients,
+                                 layer_sizes=layer_sizes)
     if name == "fldetector":
         return FLDetector(seed=seed)
     return DETECTORS[name]()

@@ -22,14 +22,14 @@ uses Mininet, Open vSwitch and an os-ken (OpenFlow 1.3) controller.
 | `data.py` | UCI HAR loading (downloads it if missing), one device per person, 80/20 split per person |
 | `model.py` | Multilayer perceptron 561-64-6 (ReLU, softmax, cross-entropy), SGD |
 | `attacks.py` | Label flipping, sign flipping, scaling, noise, ALIE; persistent, late and on/off timing |
-| `detectors.py` | AVID-FL (`EValueDetector`), shared-yardstick version (`EValueDetectorV4`), memoryless per-round rule, Rahman et al. (2026), FLDetector (Zhang et al., KDD 2022) |
+| `detectors.py` | AVID-FL (`EValueDetector`), shared-yardstick version (`EValueDetectorV4`), AVID-FL without betting (`NoBettingDetector`), simple per-round rule, Rahman et al. (2026), FLDetector (Zhang et al., KDD 2022) |
 | `run.py` | One FL run with one attack and one detector |
 | `sweep.py` | All runs of the paper, in parallel and resumable |
 | `make_figures.py` | Main result figures and tables from `results/v6_validation.jsonl` |
 | `diagnostics.py` | Calibration and score-distribution analysis (Section "Diagnostics" of the paper) |
 | `benchmark.py` | Detector time per round |
 | `sdn/` | SD-IoT emulation: topology, controller, FL server and device agents (see `sdn/README_SDN.md`) |
-| `results/v6_validation.jsonl` | The 1,080 validation runs reported in the paper (seeds 5-9) |
+| `results/v6_validation.jsonl` | The 1,235 validation runs reported in the paper (seeds 5-9) |
 | `results/sdn/` | Summary and table of the 18 SDN runs on a Raspberry Pi 5 |
 | `FINDINGS.md` | Notes on the diagnostics that led to the final design |
 
@@ -58,8 +58,8 @@ python3 run.py --attack alie --timing onoff --detector evalue_fw --frac 0.3 --se
 ```
 python3 sweep.py --seed-offset 5 --seeds 5 --out results/v6_validation.jsonl
 ```
-This runs 5 attacks x 3 timings x 2 fractions x 5 seeds x 7 detectors (including no
-defence), plus 30 runs without attack: 1,080 runs in total. Finished runs are saved immediately; if the sweep is stopped, the same
+This runs 5 attacks x 3 timings x 2 fractions x 5 seeds x 8 detectors (including no
+defence), plus 35 runs without attack: 1,235 runs in total. Finished runs are saved immediately; if the sweep is stopped, the same
 command continues where it left off. The design was developed on seeds 0-4
 (`--seed-offset 0`).
 
@@ -85,7 +85,8 @@ slightly different runs on another machine. The paper's runs were made on a MacB
 | `evalue_fw` | AVID-FL, family-wise threshold N/α (main setting) |
 | `evalue` | AVID-FL, per-device threshold 1/α |
 | `evalue_v4` | Shared-yardstick version (ablation; "v4" in figures and tables) |
-| `perround` | Memoryless per-round rule (ablation) |
+| `nobet` | AVID-FL without betting: same features, own-history comparison and p-values, accuse when p <= α/N in a round (ablation) |
+| `perround` | Simple per-round rule with whole-model features (ablation) |
 | `rahman` | Rahman et al., IEEE EDGE 2026 |
 | `fldetector` | FLDetector, Zhang et al., KDD 2022 |
 | `none` | No defence |
@@ -96,7 +97,8 @@ slightly different runs on another machine. The paper's runs were made on a MacB
 n0 = 10, 12 betting strategies (λ ∈ {0.25, 0.5, 0.75} × b ∈ {0.1, 0.2, 0.3, 0.5}).
 20 honest pre-training rounds, then 100 monitored rounds; a device is scored after
 5 monitored rounds of history. Attacks start at monitored round 5 (persistent, on/off)
-or 40 (late).
+or 40 (late). An attacker accused before its attack starts is counted as an early
+accusation, not as identified, and is left out of the delay.
 
 ## Citation
 

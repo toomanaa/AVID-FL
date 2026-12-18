@@ -23,7 +23,8 @@ METHODS = [  # (det_id, label, colour)
     ("fldetector", "FLDetector", "#1baf7a"),
     ("evalue_v4", "Shared yardstick (v4)", "#eda100"),
     ("evalue", "AVID-FL (per-device)", "#e87ba4"),
-    ("perround", "No memory", "#008300"),
+    ("nobet", "No betting", "#8a5a2b"),
+    ("perround", "Simple per-round rule", "#008300"),
     ("none", "No defence", "#6250d6"),
 ]
 LABEL = {d: l for d, l, _ in METHODS}
@@ -186,15 +187,15 @@ def fig_accuracy_by_attack(D, out):
     dets = [d for d in ["evalue_fw", "rahman", "fldetector", "evalue_v4", "evalue", "none"] if d in D.dets]
     fig, ax = plt.subplots(figsize=(FULL, 2.4))
     grouped_bars(ax, ATTACKS, dets, lambda d, g: D.mean(D.sel(det=d, attack=g), "final_acc"),
-                 "Final test accuracy", fmt="{:.2f}", ylim=(0, 1.12), rotation=90)
-    ax.set_title("Final model accuracy by attack (all timings and fractions)", loc="left")
+                 "Accuracy (mean, last 5 rounds)", fmt="{:.2f}", ylim=(0, 1.12), rotation=90)
+    ax.set_title("Model accuracy by attack (all timings and fractions)", loc="left")
     ax.legend(ncol=len(dets), loc="upper center", bbox_to_anchor=(0.5, -0.14), frameon=False)
     save(fig, out, "fig_accuracy_by_attack")
 
 
 def fig_tradeoff(D, out):
     dets = [d for d in D.dets if d != "none"]
-    markers = {"evalue_fw": "o", "evalue": "s", "evalue_v4": "D", "rahman": "^", "fldetector": "v", "perround": "P"}
+    markers = {"evalue_fw": "o", "evalue": "s", "evalue_v4": "D", "nobet": "X", "rahman": "^", "fldetector": "v", "perround": "P"}
     fig, ax = plt.subplots(figsize=(HALF, 2.6))
     for d in dets:
         rs = D.sel(det=d, attacked=True)
@@ -203,7 +204,9 @@ def fig_tradeoff(D, out):
                    linewidth=1.5, zorder=3)
         off, ha = {"rahman": ((0, -11), "center"), "evalue_v4": ((0, -11), "center"),
                    "fldetector": ((0, 6), "center"), "perround": ((0, 6), "center")}.get(d, ((5, -3), "left"))
-        ax.annotate(LABEL[d], (x, y), xytext=off, textcoords="offset points", fontsize=6.5, color=INK, ha=ha)
+        text = "Simple\nper-round rule" if d == "perround" else LABEL[d]
+        ax.annotate(text, (x, y), xytext=off, textcoords="offset points", fontsize=6.5, color=INK, ha=ha,
+                    multialignment="center")
     ax.set_xscale("log"); ax.set_xlim(0.03, 80); ax.set_ylim(0, 1.05)
     ax.grid(True, axis="both")
     ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
@@ -213,7 +216,7 @@ def fig_tradeoff(D, out):
 
 
 def fig_delay(D, out):
-    dets = [d for d in ["evalue_fw", "evalue", "evalue_v4", "rahman", "fldetector"] if d in D.dets]
+    dets = [d for d in ["evalue_fw", "evalue", "evalue_v4", "nobet", "rahman", "fldetector"] if d in D.dets]
     data = [D.delays(D.sel(det=d, attacked=True)) for d in dets]
     fig, ax = plt.subplots(figsize=(HALF, 2.4))
     bp = ax.boxplot(data, widths=0.55, patch_artist=True, showfliers=False,
