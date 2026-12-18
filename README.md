@@ -40,6 +40,11 @@ Python 3.10 or later.
 ```
 pip install -r requirements.txt
 ```
+The paper's simulation runs used Python 3.12.10, NumPy 2.5.4 and Matplotlib 3.11.2
+(macOS). To use exactly these versions:
+```
+pip install numpy==2.5.4 matplotlib==3.11.2
+```
 The SDN experiment has extra requirements (Linux, root, Mininet, Open vSwitch, os-ken);
 see `sdn/README_SDN.md`.
 
@@ -84,7 +89,7 @@ python3 -m unittest discover -s tests -v
 
 Floating-point results can differ slightly between platforms, so the same seed may give
 slightly different runs on another machine. The paper's runs were made on a MacBook Pro
-(13-inch, 2019, Intel Core i5, 8 GB) and, for the SDN part, a Raspberry Pi 5 (8 GB).
+(13-inch, 2019, Intel Core i5, 8 GB) and, for the SDN part, a Raspberry Pi 5 (8 GB, Raspberry Pi OS based on Debian 13, Python 3.13.5).
 
 ## Detector names used in the code
 
