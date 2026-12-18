@@ -101,6 +101,7 @@ class EValueDetectorV4:
         self.rng = np.random.default_rng(seed)
         self.Wdc, self.Wds, self.Wnc, self.Wns, self.Wsc, self.Wss = (Wealth() for _ in range(6))
         self.hd, self.hn, self.hs, self.history = {}, {}, {}, {}
+        self.record_evidence = False   # set True to keep each device's evidence over time (plots only)
 
     def evidence(self, k):
         return (min(self.Wdc[k], self.Wds[k]) + min(self.Wnc[k], self.Wns[k])
@@ -139,10 +140,14 @@ class EValueDetectorV4:
                 self.Wsc.bet(k, p_sim[i]); self.Wss.bet(k, pss)
                 ev = self.evidence(k)
                 self.last["ev"][i] = ev
-                self.history.setdefault(k, []).append(ev)
+                if self.record_evidence:
+                    self.history.setdefault(k, []).append(ev)
                 if ev >= self.thr:
                     out.add(k)
-            hd.append(z_dir[i]); hn.append(z_norm[i]); hs.append(z_sim[i])
+            for h, v in ((hd, z_dir[i]), (hn, z_norm[i]), (hs, z_sim[i])):
+                h.append(v)
+                if len(h) > self.window + self.lag:   # only the last window + lag values are ever used
+                    del h[0]
         return out
 
 
@@ -204,6 +209,7 @@ class EValueDetector:
         self.rng = np.random.default_rng(seed)
         self.W = Wealth()
         self.hist, self.history = {}, {}
+        self.record_evidence = False   # set True to keep each device's evidence over time (plots only)
 
     def evidence(self, k):
         return self.W[k]
@@ -234,11 +240,15 @@ class EValueDetector:
                 self.W.bet(k, p[j])
                 ev = self.evidence(k)
                 self.last["score"][i], self.last["p"][i], self.last["ev"][i] = score[j], p[j], ev
-                self.history.setdefault(k, []).append(ev)
+                if self.record_evidence:
+                    self.history.setdefault(k, []).append(ev)
                 if ev >= self.thr:
                     out.add(k)
         for i, k in enumerate(ids):
-            self.hist.setdefault(k, []).append(X[i])
+            h = self.hist.setdefault(k, [])
+            h.append(X[i])
+            if len(h) > self.window + self.lag:   # the reference uses only the last window + lag profiles,
+                del h[0]                          # so memory per device is bounded by W + lag
         return out
 
 
@@ -397,7 +407,10 @@ class FLDetector:
                 d = np.array([np.linalg.norm(self.u_prev[ids[i]] + hvp - U[i]) for i in have])
                 d = d / (d.sum() + 1e-12)
                 for i, di in zip(have, d):
-                    self.dists.setdefault(ids[i], []).append(di)
+                    dk = self.dists.setdefault(ids[i], [])
+                    dk.append(di)
+                    if len(dk) > self.N:   # only the last N distances are used
+                        del dk[0]
             ready = [k for k in ids if len(self.dists.get(k, [])) >= self.N]
             if len(ready) > 2:
                 score = np.array([np.mean(self.dists[k][-self.N:]) for k in ready])

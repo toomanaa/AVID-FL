@@ -54,6 +54,8 @@ def job(spec):
 
     def make(*args, **kw):
         det = orig_make(*args, **kw)
+        if hasattr(det, "record_evidence"):
+            det.record_evidence = True   # keep evidence over time for the trajectory figure
         inner = det.step
 
         def step(t, ids, U):
