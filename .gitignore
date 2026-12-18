@@ -1,0 +1,10 @@
+data/
+cache/
+figures/
+results/*
+!results/v6_validation.jsonl
+!results/sdn/
+__pycache__/
+*.npy
+venv/
+.DS_Store

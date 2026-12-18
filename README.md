@@ -1,83 +1,107 @@
-# AVID-FL: Anytime-Valid IDentification of malicious devices in Federated Learning
+# AVID-FL: Anytime-Valid Identification of Malicious Devices in Federated Learning
 
-Code for the paper *AVID-FL: Anytime-Valid Identification of Malicious Devices in
-Federated Learning for Software-Defined IoT* (under preparation for MDPI *Sensors*).
+Code and results for the paper
 
-Detects malicious devices in federated learning with **testing by betting (e-values)**,
-building on Rahman et al. (IEEE EDGE 2026). Dataset: UCI HAR (30 people = 30 devices).
-Pure NumPy, no PyTorch.
+> *AVID-FL: Anytime-Valid Identification of Malicious Devices in Federated Learning
+> for Software-Defined IoT*, submitted to MDPI *Sensors*.
 
-## Status
-- Working: data loading, FL simulation, 5 attacks x 3 timings, proposed detector,
-  baselines: Rahman et al. (2026), FLDetector (Zhang et al., KDD 2022),
-  per-round ablation, no defense.
-- Detector design (v6), see FINDINGS.md for the diagnostics behind it:
-  per-layer update profile (size, direction vs the median update, distance to the
-  nearest device), each feature measured against the device's OWN recent history
-  (shrunk toward the typical spread while history is short), two-sided
-  atypicality, attacker-robust ranking across devices, testing by betting.
-- `evalue_v4` keeps the previous design as an ablation (shared yardstick).
-- Known weak spot: sign-flip attacks that switch on and off.
+AVID-FL identifies malicious devices in federated learning (FL) with **testing by
+betting** (e-values). Each device has a "wealth" that grows only when its updates are
+unusual more often than chance allows. A device is accused when its wealth reaches
+N/α, which bounds the probability of ever accusing any honest device by α under the
+assumptions stated in the paper. Accusations drive a graduated response in a
+software-defined network: rate-limit, restore or isolate the device.
 
-## Setup on the Mac (once)
-```
-cd ~/evfl                      # this folder
-python3 -m venv venv && source venv/bin/activate
-pip install numpy matplotlib
-```
-Put the dataset so that this folder exists: `data/UCI HAR Dataset/` (with `train/` and `test/`).
-If it is missing, the code downloads it automatically.
+The simulation is written in plain NumPy (no deep-learning framework). The SDN part
+uses Mininet, Open vSwitch and an os-ken (OpenFlow 1.3) controller.
 
-## Run
-Every new Terminal window:
-```
-source ~/venvs/evfl/bin/activate
-cd <your evfl folder>
-```
+## Repository layout
 
-One run (about 15 seconds):
-```
-python3 run.py --attack sign_flip --detector evalue_fw --frac 0.3
-```
+| Path | Content |
+|---|---|
+| `data.py` | UCI HAR loading (downloads it if missing), one device per person, 80/20 split per person |
+| `model.py` | Multilayer perceptron 561-64-6 (ReLU, softmax, cross-entropy), SGD |
+| `attacks.py` | Label flipping, sign flipping, scaling, noise, ALIE; persistent, late and on/off timing |
+| `detectors.py` | AVID-FL (`EValueDetector`), shared-yardstick version (`EValueDetectorV4`), memoryless per-round rule, Rahman et al. (2026), FLDetector (Zhang et al., KDD 2022) |
+| `run.py` | One FL run with one attack and one detector |
+| `sweep.py` | All runs of the paper, in parallel and resumable |
+| `make_figures.py` | Main result figures and tables from `results/v6_validation.jsonl` |
+| `diagnostics.py` | Calibration and score-distribution analysis (Section "Diagnostics" of the paper) |
+| `benchmark.py` | Detector time per round |
+| `sdn/` | SD-IoT emulation: topology, controller, FL server and device agents (see `sdn/README_SDN.md`) |
+| `results/v6_validation.jsonl` | The 1,080 validation runs reported in the paper (seeds 5-9) |
+| `results/sdn/` | Summary and table of the 18 SDN runs on a Raspberry Pi 5 |
+| `FINDINGS.md` | Notes on the diagnostics that led to the final design |
 
-Full experiment for the paper (all attacks, timings, 20% and 30% attackers,
-6 detectors, 5 seeds; uses all CPU cores). `caffeinate -i` keeps the Mac awake:
-```
-caffeinate -i python3 sweep.py
-```
-- Each finished run is saved to `results/results.jsonl` immediately, with an ETA.
-- You can stop it (Ctrl+C) and run the same command again: saved runs are skipped.
-- At the end a summary table is printed. Print it again any time with
-  `python3 sweep.py --table`.
+## Requirements
 
-Smaller pieces (examples):
+Python 3.10 or later.
 ```
-python3 sweep.py --quick                                   # a few minutes
-python3 sweep.py --detectors evalue_fw,rahman,fldetector   # only these detectors
-python3 sweep.py --attacks sign_flip,alie --fracs 0.3 --seeds 3
+pip install -r requirements.txt
+```
+The SDN experiment has extra requirements (Linux, root, Mininet, Open vSwitch, os-ken);
+see `sdn/README_SDN.md`.
+
+The dataset is the UCI Human Activity Recognition Using Smartphones dataset
+(Reyes-Ortiz et al., 2013; CC BY 4.0). It is not included here. On first use,
+`data.py` downloads it into `data/`, or you can place the folder `UCI HAR Dataset/`
+there yourself.
+
+## Reproducing the paper
+
+**1. One run (about 15 seconds):**
+```
+python3 run.py --attack alie --timing onoff --detector evalue_fw --frac 0.3 --seed 5
 ```
 
-## Options
-- `--attack`: label_flip, sign_flip, scaling, noise, alie, none
-- `--timing`: persistent (from round 5), late (from round 40), onoff (5 on / 5 off)
-- `--detector`: evalue (per-device guarantee), evalue_fw (guarantee over all devices),
-  evalue_v4 (ablation: previous design), rahman (Rahman et al. 2026),
-  fldetector (Zhang et al. 2022), perround (ablation, no memory), none
-- `--frac`: fraction of malicious devices (default 0.2 = 6 of 30)
-- `--pretrain`: honest pre-training rounds before monitoring (default 20)
-- `--max-frac`: largest share of malicious devices the detector must tolerate (default 0.3)
+**2. All validation runs (seeds 5-9):**
+```
+python3 sweep.py --seed-offset 5 --seeds 5 --out results/v6_validation.jsonl
+```
+This runs 5 attacks x 3 timings x 2 fractions x 5 seeds x 7 detectors (including no
+defence), plus 30 runs without attack: 1,080 runs in total. Finished runs are saved immediately; if the sweep is stopped, the same
+command continues where it left off. The design was developed on seeds 0-4
+(`--seed-offset 0`).
 
-## Table columns
-TPR = share of attackers caught; falseAcc = honest devices wrongly accused;
-delay = rounds from attack start to accusation; malAgg = malicious updates that got
-into the model; acc = final test accuracy.
+**3. Figures and tables:**
+```
+python3 make_figures.py      # main results, from results/v6_validation.jsonl
+python3 diagnostics.py       # calibration diagnostics (about 40 short runs)
+python3 benchmark.py         # detector time per round
+```
+Output goes to `figures/` (PDF, PNG and LaTeX tables). `make_figures.py` can be run
+directly on the included `results/v6_validation.jsonl`, without rerunning the sweep.
 
-## Files
-- `data.py`: dataset loading and one-device-per-person split
-- `model.py`: small neural network (561 -> 64 -> 6) in NumPy
-- `attacks.py`: the attacks and their timing
-- `detectors.py`: proposed e-value detector and the baselines
-- `run.py`: one FL run;  `sweep.py`: the full grid (parallel, resumable)
-- `cache/`, `results/`: created automatically (not uploaded to GitHub)
+**4. SD-IoT emulation:** see `sdn/README_SDN.md`.
 
-Dataset citation: Anguita et al., ESANN 2013; UCI HAR, DOI 10.24432/C54S4K (CC BY 4.0).
+Floating-point results can differ slightly between platforms, so the same seed may give
+slightly different runs on another machine. The paper's runs were made on a MacBook Pro
+(13-inch, 2019, Intel Core i5, 8 GB) and, for the SDN part, a Raspberry Pi 5 (8 GB).
+
+## Detector names used in the code
+
+| Option | Meaning in the paper |
+|---|---|
+| `evalue_fw` | AVID-FL, family-wise threshold N/α (main setting) |
+| `evalue` | AVID-FL, per-device threshold 1/α |
+| `evalue_v4` | Shared-yardstick version (ablation; "v4" in figures and tables) |
+| `perround` | Memoryless per-round rule (ablation) |
+| `rahman` | Rahman et al., IEEE EDGE 2026 |
+| `fldetector` | FLDetector, Zhang et al., KDD 2022 |
+| `none` | No defence |
+
+## Main settings
+
+α = 0.05, N = 30, f = ⌈0.3N⌉ = 9, history window W = 20, lag ℓ = 20, shrinkage weight
+n0 = 10, 12 betting strategies (λ ∈ {0.25, 0.5, 0.75} × b ∈ {0.1, 0.2, 0.3, 0.5}).
+20 honest pre-training rounds, then 100 monitored rounds; a device is scored after
+5 monitored rounds of history. Attacks start at monitored round 5 (persistent, on/off)
+or 40 (late).
+
+## Citation
+
+If you use this code, please cite the paper (reference to be added after publication).
+
+## License
+
+MIT (see `LICENSE`). The UCI HAR dataset has its own license (CC BY 4.0).
