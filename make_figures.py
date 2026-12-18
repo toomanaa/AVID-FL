@@ -52,7 +52,18 @@ def save(fig, out, name):
 
 # ---------------------------------------------------------------- data helpers
 def load(path):
-    return [json.loads(l) for l in open(path) if l.strip()]
+    R = [json.loads(l) for l in open(path) if l.strip()]
+    for r in R:
+        # Results written before run.py separated early accusations: an attacker accused before its
+        # attack started is not counted as identified. The delay of such a run mixes early and later
+        # accusations and cannot be separated, so it is left out.
+        if "tpr_any" not in r:
+            r["tpr_any"] = r["tpr"]
+            e = r.get("early_accusations", 0)
+            r["tpr"] = (round(r["tpr"] * r["n_mal"]) - e) / max(r["n_mal"], 1) if r["n_mal"] else 0.0
+            if e > 0:
+                r["delay"] = None
+    return R
 
 
 def wilson(k, n, z=1.96):
@@ -190,8 +201,9 @@ def fig_tradeoff(D, out):
         x, y = max(D.mean(rs, "false_accusations"), 0.01), D.mean(rs, "tpr")
         ax.scatter(x, y, s=42, marker=markers.get(d, "o"), color=COLOR[d], edgecolor="white",
                    linewidth=1.5, zorder=3)
-        off = {"rahman": (5, 5), "evalue_v4": (5, -10)}.get(d, (5, -3))
-        ax.annotate(LABEL[d], (x, y), xytext=off, textcoords="offset points", fontsize=6.5, color=INK)
+        off, ha = {"rahman": ((0, -11), "center"), "evalue_v4": ((0, -11), "center"),
+                   "fldetector": ((0, 6), "center"), "perround": ((0, 6), "center")}.get(d, ((5, -3), "left"))
+        ax.annotate(LABEL[d], (x, y), xytext=off, textcoords="offset points", fontsize=6.5, color=INK, ha=ha)
     ax.set_xscale("log"); ax.set_xlim(0.03, 80); ax.set_ylim(0, 1.05)
     ax.grid(True, axis="both")
     ax.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1.0))
@@ -254,18 +266,18 @@ def pct(x): return "--" if not np.isfinite(x) else f"{100 * x:.0f}\\%"
 
 def tables(D, out):
     """Writes tab_main.tex, tab_timing.tex, tab_attack.tex (the paper \\input's them)."""
-    L = ["\\begin{tabularx}{\\textwidth}{lCCCCCCC}\n\\toprule",
-         " & \\multicolumn{2}{c}{\\textbf{No attack}} & \\multicolumn{5}{c}{\\textbf{Attack runs}}\\\\",
-         "\\cmidrule(lr){2-3}\\cmidrule(lr){4-8}",
-         "\\textbf{Method} & \\textbf{FA/run} & \\textbf{Runs w/ FA} & \\textbf{TPR} & \\textbf{FA/run} & "
+    L = ["\\begin{tabularx}{\\textwidth}{lCCCCCCCC}\n\\toprule",
+         " & \\multicolumn{2}{c}{\\textbf{No attack}} & \\multicolumn{6}{c}{\\textbf{Attack runs}}\\\\",
+         "\\cmidrule(lr){2-3}\\cmidrule(lr){4-9}",
+         "\\textbf{Method} & \\textbf{FA/run} & \\textbf{Runs w/ FA} & \\textbf{TPR} & \\textbf{Early/run} & \\textbf{FA/run} & "
          "\\textbf{Runs w/ FA (95\\% CI)} & \\textbf{Delay} & \\textbf{Acc.}\\\\\n\\midrule"]
     for d in D.dets:
         n0 = D.sel(det=d, attacked=False); ra = D.sel(det=d, attacked=True)
         k0, m0 = D.any_fa(n0); k, m = D.any_fa(ra); lo, hi = wilson(k, m)
         dl = D.delays(ra)
         nat = f"{D.mean(n0, 'false_accusations'):.2f} & {k0}/{m0}" if n0 else "-- & --"
-        L.append(f"{LABEL[d]} & {nat} & {pct(D.mean(ra, 'tpr'))} & {D.mean(ra, 'false_accusations'):.2f} & "
-                 f"{pct(k / m)} ({pct(lo)}--{pct(hi)}) & {np.mean(dl) if dl else float('nan'):.1f} & "
+        L.append(f"{LABEL[d]} & {nat} & {pct(D.mean(ra, 'tpr'))} & {D.mean(ra, 'early_accusations'):.2f} & {D.mean(ra, 'false_accusations'):.2f} & "
+                 f"{pct(k / m)} ({pct(lo)}--{pct(hi)}) & {f'{np.mean(dl):.1f}' if dl else '--'} & "
                  f"{D.mean(ra, 'final_acc'):.3f}\\\\")
     L.append("\\bottomrule\n\\end{tabularx}")
     files = {"tab_main.tex": L}
@@ -287,7 +299,7 @@ def summary(D):
     print("\nSummary (attack runs):")
     for d in D.dets:
         ra = D.sel(det=d, attacked=True); k, m = D.any_fa(ra); lo, hi = wilson(k, m)
-        print(f"  {LABEL[d]:24s} TPR {D.mean(ra, 'tpr'):5.1%}  FA/run {D.mean(ra, 'false_accusations'):5.2f}  "
+        print(f"  {LABEL[d]:24s} TPR {D.mean(ra, 'tpr'):5.1%} (incl. early {D.mean(ra, 'tpr_any'):5.1%}, early/run {D.mean(ra, 'early_accusations'):.2f})  FA/run {D.mean(ra, 'false_accusations'):5.2f}  "
               f"runs with FA {k}/{m} = {k / m:5.1%} (95% CI {lo:.0%}-{hi:.0%})  honest FPR {D.honest_fpr(ra):5.1%}  "
               f"acc {D.mean(ra, 'final_acc'):.3f}")
 

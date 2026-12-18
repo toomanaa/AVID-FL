@@ -88,9 +88,12 @@ def run(attack="sign_flip", timing="persistent", detector="evalue", frac=0.2, ro
     honest = set(range(N)) - mal
     start = {"persistent": 5, "onoff": 5, "late": 40}.get(timing, 0)
     tp = [k for k in mal if k in accused_at]
-    delays = [accused_at[k] - start for k in tp]
+    # An attacker accused before its attack starts was still honest at that time: it is counted
+    # as an early accusation, not as a detection, and is left out of the delay.
+    tp_post = [k for k in tp if accused_at[k] >= start]
+    delays = [accused_at[k] - start for k in tp_post]
     return dict(attack=attack, timing=timing, detector=getattr(det, "name", detector), seed=seed,
-                n_mal=len(mal), tpr=len(tp) / max(len(mal), 1),
+                n_mal=len(mal), tpr=len(tp_post) / max(len(mal), 1), tpr_any=len(tp) / max(len(mal), 1),
                 false_accusations=sum(1 for k in honest if k in accused_at),
                 fpr=sum(1 for k in honest if k in accused_at) / len(honest),
                 early_accusations=sum(1 for k in tp if accused_at[k] < start),
