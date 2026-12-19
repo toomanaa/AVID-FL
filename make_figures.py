@@ -41,7 +41,7 @@ plt.rcParams.update({
     "axes.grid": True, "axes.grid.axis": "y", "grid.color": GRID, "grid.linewidth": 0.6,
     "axes.axisbelow": True, "savefig.dpi": 300, "savefig.bbox": "tight", "pdf.fonttype": 42,
 })
-FULL, HALF = 7.0, 3.4          # figure widths in inches (MDPI text width ~ 17 cm)
+FULL, HALF = 7.0, 3.4          # figure widths in inches (full and half page width)
 
 
 def save(fig, out, name):
